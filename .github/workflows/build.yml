@@ -22,9 +22,12 @@ jobs:
           cache: true
 
       # The android/ folder isn't committed yet: generate it on the fly.
-      # Existing files (lib/, test/, pubspec) are left untouched.
+      # Scaffold in a temp dir and copy only android/, so the template's
+      # default files (e.g. test/widget_test.dart) never land in the project.
       - name: Generate Android platform files
-        run: flutter create --platforms=android --org com.naob --project-name android_hello .
+        run: |
+          flutter create --platforms=android --org com.naob --project-name android_hello "$RUNNER_TEMP/scaffold"
+          cp -r "$RUNNER_TEMP/scaffold/android" .
 
       - run: flutter pub get
       - run: flutter analyze --no-fatal-infos
