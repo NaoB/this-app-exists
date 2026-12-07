@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../harness/app_storage.dart';
 import '../../harness/mini_app.dart';
+import '../../harness/navigation.dart';
 import 'history_chart.dart';
 import 'level_processor.dart';
 import 'meter_backend.dart';
@@ -15,23 +16,30 @@ final soundMeterApp = MiniApp(
   builder: (_) => const SoundMeterPage(),
 );
 
-class SoundMeterPage extends StatefulWidget {
-  const SoundMeterPage({super.key, this.backend, this.clock});
+SoundMeterController? _session;
 
-  /// Injectable for tests. Defaults to the real device backend.
-  final MeterBackend? backend;
-  final DateTime Function()? clock;
+/// The one measuring session of the app. It outlives the page, so measuring
+/// continues after the page is closed (until Pause, or the app is swiped away).
+SoundMeterController get soundMeterSession => _session ??= SoundMeterController(
+      backend: DeviceMeterBackend(
+        onOpenRequested: () => openMiniApp(soundMeterApp),
+      ),
+      storage: AppStorage(soundMeterApp.id),
+    );
+
+class SoundMeterPage extends StatefulWidget {
+  const SoundMeterPage({super.key, this.controller});
+
+  /// Injectable for tests. Defaults to the shared [soundMeterSession].
+  final SoundMeterController? controller;
 
   @override
   State<SoundMeterPage> createState() => _SoundMeterPageState();
 }
 
 class _SoundMeterPageState extends State<SoundMeterPage> {
-  late final SoundMeterController _controller = SoundMeterController(
-    backend: widget.backend ?? DeviceMeterBackend(),
-    storage: AppStorage(soundMeterApp.id),
-    clock: widget.clock,
-  );
+  late final SoundMeterController _controller =
+      widget.controller ?? soundMeterSession;
 
   @override
   void initState() {
@@ -39,13 +47,7 @@ class _SoundMeterPageState extends State<SoundMeterPage> {
     _controller.loadSettings();
   }
 
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  DateTime get _now => (widget.clock ?? DateTime.now)();
+  // No dispose of the controller: the session outlives the page on purpose.
 
   @override
   Widget build(BuildContext context) {
@@ -95,7 +97,7 @@ class _SoundMeterPageState extends State<SoundMeterPage> {
                     child: HistoryChart(
                       points: p.history,
                       threshold: p.threshold,
-                      now: _now,
+                      now: _controller.now,
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -106,6 +108,16 @@ class _SoundMeterPageState extends State<SoundMeterPage> {
                         _statusMessage!,
                         textAlign: TextAlign.center,
                         style: text.bodySmall?.copyWith(color: colors.error),
+                      ),
+                    )
+                  else if (_controller.isRunning)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: Text(
+                        'Keeps measuring in the background. Pause to stop.',
+                        textAlign: TextAlign.center,
+                        style: text.bodySmall
+                            ?.copyWith(color: colors.onSurfaceVariant),
                       ),
                     ),
                   Row(
@@ -156,9 +168,6 @@ class _SoundMeterPageState extends State<SoundMeterPage> {
   }
 }
 
-String _db(double? value) =>
-    value == null ? '--' : value.clamp(0, 199).toStringAsFixed(0);
-
 class _BigReading extends StatelessWidget {
   const _BigReading({required this.level, required this.loud});
 
@@ -176,7 +185,7 @@ class _BigReading extends StatelessWidget {
       textBaseline: TextBaseline.alphabetic,
       children: [
         Text(
-          _db(level),
+          formatDb(level),
           key: const Key('sound_meter.level'),
           style: text.displayLarge?.copyWith(
             fontSize: 96,
@@ -291,7 +300,7 @@ class _Stat extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            text ?? '${_db(value)} dB',
+            text ?? '${formatDb(value)} dB',
             style: theme.titleMedium?.copyWith(
               fontFeatures: const [FontFeature.tabularFigures()],
             ),

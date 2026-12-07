@@ -1,3 +1,5 @@
+import 'package:android_hello/apps/works_on_my_machine/works_on_my_machine.dart';
+import 'package:android_hello/harness/navigation.dart';
 import 'package:android_hello/harness/registry.dart';
 import 'package:android_hello/main.dart';
 import 'package:flutter/material.dart';
@@ -27,5 +29,22 @@ void main() {
     // The home list is gone and a back button is available.
     expect(find.byType(BackButton), findsOneWidget);
     expect(find.text(app.description), findsNothing);
+  });
+
+  testWidgets('openMiniApp opens an app once, even if called twice',
+      (tester) async {
+    await tester.pumpWidget(const HarnessApp());
+
+    openMiniApp(worksOnMyMachineApp);
+    await tester.pumpAndSettle();
+    openMiniApp(worksOnMyMachineApp);
+    await tester.pumpAndSettle();
+    expect(find.byType(ExcusePage), findsOneWidget);
+
+    // A single back press returns home.
+    harnessNavigatorKey.currentState!.pop();
+    await tester.pumpAndSettle();
+    expect(find.byType(ExcusePage), findsNothing);
+    expect(find.text(worksOnMyMachineApp.title), findsOneWidget);
   });
 }

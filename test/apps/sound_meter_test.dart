@@ -4,6 +4,8 @@ import 'dart:typed_data';
 import 'package:android_hello/apps/sound_meter/level_processor.dart';
 import 'package:android_hello/apps/sound_meter/meter_backend.dart';
 import 'package:android_hello/apps/sound_meter/sound_meter.dart';
+import 'package:android_hello/apps/sound_meter/sound_meter_controller.dart';
+import 'package:android_hello/harness/app_storage.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -15,6 +17,7 @@ class FakeBackend implements MeterBackend {
   final samples = StreamController<LevelSample>.broadcast();
   int vibrations = 0;
   bool running = false;
+  final notifications = <String>[];
 
   @override
   Future<bool> requestPermissions() async => granted;
@@ -30,6 +33,9 @@ class FakeBackend implements MeterBackend {
 
   @override
   Future<void> vibrate() async => vibrations++;
+
+  @override
+  Future<void> updateNotification(String text) async => notifications.add(text);
 
   @override
   Future<void> dispose() async => running = false;
@@ -142,25 +148,59 @@ void main() {
     });
   });
 
+  group('SoundMeterController', () {
+    setUp(() => SharedPreferences.setMockInitialValues({}));
+
+    test('refreshes the notification at most once per second', () async {
+      var now = DateTime(2026, 1, 1, 12);
+      final backend = FakeBackend();
+      final controller = SoundMeterController(
+        backend: backend,
+        storage: AppStorage('sound_meter_test'),
+        clock: () => now,
+      );
+      await controller.start();
+
+      // 25 samples, 100 ms apart = 2.4 s -> notifications at 0 s, 1 s, 2 s.
+      for (var i = 0; i < 25; i++) {
+        backend.samples.add(sample(-30));
+        await Future<void>.delayed(Duration.zero);
+        now = now.add(const Duration(milliseconds: 100));
+      }
+      expect(backend.notifications.length, 3);
+      expect(backend.notifications.last, '60 dB · Leq 60 · Peak 60');
+
+      controller.dispose();
+    });
+  });
+
   group('SoundMeterPage', () {
     setUp(() => SharedPreferences.setMockInitialValues({}));
 
     final now = DateTime(2026, 1, 1, 12);
 
-    Future<FakeBackend> pumpPage(WidgetTester tester, {bool granted = true}) async {
+    Future<(FakeBackend, SoundMeterController)> pumpPage(
+      WidgetTester tester, {
+      bool granted = true,
+    }) async {
       final backend = FakeBackend(granted: granted);
+      final controller = SoundMeterController(
+        backend: backend,
+        storage: AppStorage('sound_meter_test'),
+        clock: () => now,
+      );
       await tester.pumpWidget(MaterialApp(
-        home: SoundMeterPage(backend: backend, clock: () => now),
+        home: SoundMeterPage(controller: controller),
       ));
       await tester.pumpAndSettle();
-      return backend;
+      return (backend, controller);
     }
 
     String levelText(WidgetTester tester) =>
         tester.widget<Text>(find.byKey(const Key('sound_meter.level'))).data!;
 
     testWidgets('shows the live level once started', (tester) async {
-      final backend = await pumpPage(tester);
+      final (backend, _) = await pumpPage(tester);
       expect(levelText(tester), '--');
 
       await tester.tap(find.text('Start'));
@@ -178,8 +218,31 @@ void main() {
       expect(find.text('Start'), findsOneWidget);
     });
 
+    testWidgets('keeps measuring after the page is closed', (tester) async {
+      final (backend, controller) = await pumpPage(tester);
+      await tester.tap(find.text('Start'));
+      await tester.pump();
+      expect(find.textContaining('background'), findsOneWidget);
+
+      // Close the page.
+      await tester.pumpWidget(const MaterialApp(home: SizedBox()));
+      expect(backend.running, isTrue);
+
+      backend.samples.add(sample(-30));
+      await tester.pump();
+      expect(controller.processor.level, closeTo(60, 0.01));
+
+      // Reopening shows the ongoing session.
+      await tester.pumpWidget(MaterialApp(
+        home: SoundMeterPage(controller: controller),
+      ));
+      await tester.pump();
+      expect(levelText(tester), '60');
+      expect(find.text('Pause'), findsOneWidget);
+    });
+
     testWidgets('vibrates above the threshold', (tester) async {
-      final backend = await pumpPage(tester);
+      final (backend, _) = await pumpPage(tester);
       await tester.tap(find.text('Start'));
       await tester.pump();
 

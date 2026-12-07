@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'mini_app.dart';
+import 'navigation.dart';
 
 /// Home screen: lists the mini apps and opens them.
 class HomePage extends StatelessWidget {
@@ -42,9 +43,7 @@ class _MiniAppTile extends StatelessWidget {
         title: Text(app.title),
         subtitle: Text(app.description),
         trailing: const Icon(Icons.chevron_right),
-        onTap: () => Navigator.of(context).push(
-          MaterialPageRoute(builder: app.builder),
-        ),
+        onTap: () => Navigator.of(context).push(miniAppRoute(app)),
       ),
     );
   }

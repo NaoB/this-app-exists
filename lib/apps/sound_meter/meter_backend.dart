@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 import 'package:record/record.dart';
 import 'package:vibration/vibration.dart';
@@ -19,16 +20,51 @@ abstract class MeterBackend {
 
   Future<void> vibrate();
 
+  /// Updates the text of the "measuring" notification.
+  Future<void> updateNotification(String text);
+
   Future<void> dispose();
 }
 
-/// Real implementation: mic via `record`, screen-off via a foreground
+/// Message sent by the background task when the notification is tapped.
+const _openMessage = 'sound_meter.open';
+
+/// Entry point of the foreground-service isolate. Its only job is to relay
+/// notification taps to the app; the measuring itself stays in the app.
+@pragma('vm:entry-point')
+void soundMeterTaskCallback() {
+  FlutterForegroundTask.setTaskHandler(_NotificationTapRelay());
+}
+
+class _NotificationTapRelay extends TaskHandler {
+  @override
+  Future<void> onStart(DateTime timestamp, TaskStarter starter) async {}
+
+  @override
+  void onRepeatEvent(DateTime timestamp) {}
+
+  @override
+  Future<void> onDestroy(DateTime timestamp, bool isTimeout) async {}
+
+  @override
+  void onNotificationPressed() =>
+      FlutterForegroundTask.sendDataToMain(_openMessage);
+}
+
+/// Real implementation: mic via `record`, background via a foreground
 /// service (`flutter_foreground_task`), alerts via `vibration`.
 class DeviceMeterBackend implements MeterBackend {
+  DeviceMeterBackend({this.onOpenRequested});
+
+  /// Called when the user taps the notification (app brought to front).
+  final VoidCallback? onOpenRequested;
+
   static const _sampleRate = 44100;
+  static const _title = 'Sound meter';
 
   final AudioRecorder _recorder = AudioRecorder();
   bool _serviceStarted = false;
+  bool _listeningToTask = false;
 
   @override
   Future<bool> requestPermissions() async {
@@ -67,7 +103,16 @@ class DeviceMeterBackend implements MeterBackend {
     );
   }
 
+  void _onTaskData(Object data) {
+    if (data == _openMessage) onOpenRequested?.call();
+  }
+
   Future<void> _startForegroundService() async {
+    if (!_listeningToTask) {
+      FlutterForegroundTask.initCommunicationPort();
+      FlutterForegroundTask.addTaskDataCallback(_onTaskData);
+      _listeningToTask = true;
+    }
     FlutterForegroundTask.init(
       androidNotificationOptions: AndroidNotificationOptions(
         channelId: 'sound_meter',
@@ -83,6 +128,7 @@ class DeviceMeterBackend implements MeterBackend {
         eventAction: ForegroundTaskEventAction.nothing(),
         allowWakeLock: true,
         allowAutoRestart: false,
+        // Swiping the app away stops measuring.
         stopWithTask: true,
       ),
     );
@@ -92,18 +138,28 @@ class DeviceMeterBackend implements MeterBackend {
     }
     final result = await FlutterForegroundTask.startService(
       serviceTypes: [ForegroundServiceTypes.microphone],
-      notificationTitle: 'Sound meter running',
-      notificationText: 'Measuring with the screen off',
+      notificationTitle: _title,
+      notificationText: 'Starting…',
+      callback: soundMeterTaskCallback,
     );
     _serviceStarted = result is ServiceRequestSuccess;
+  }
+
+  @override
+  Future<void> updateNotification(String text) async {
+    if (!_serviceStarted) return;
+    await FlutterForegroundTask.updateService(
+      notificationTitle: _title,
+      notificationText: text,
+    );
   }
 
   @override
   Future<void> stop() async {
     if (await _recorder.isRecording()) await _recorder.stop();
     if (_serviceStarted) {
-      await FlutterForegroundTask.stopService();
       _serviceStarted = false;
+      await FlutterForegroundTask.stopService();
     }
   }
 
@@ -117,6 +173,10 @@ class DeviceMeterBackend implements MeterBackend {
   @override
   Future<void> dispose() async {
     await stop();
+    if (_listeningToTask) {
+      FlutterForegroundTask.removeTaskDataCallback(_onTaskData);
+      _listeningToTask = false;
+    }
     await _recorder.dispose();
   }
 }
