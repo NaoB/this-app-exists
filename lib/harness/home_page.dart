@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'background_work.dart';
 import 'mini_app.dart';
 import 'navigation.dart';
 
@@ -11,13 +12,25 @@ class HomePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('This App Exists')),
-      body: ListView.separated(
-        padding: const EdgeInsets.all(16),
-        itemCount: apps.length,
-        separatorBuilder: (context, index) => const SizedBox(height: 12),
-        itemBuilder: (context, index) => _MiniAppTile(app: apps[index]),
+    return ValueListenableBuilder<Set<String>>(
+      valueListenable: backgroundWork,
+      // While a mini app works in the background, Back hides the app
+      // instead of closing it (closing would stop that work).
+      builder: (context, working, child) => PopScope(
+        canPop: working.isEmpty,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) minimizeApp();
+        },
+        child: child!,
+      ),
+      child: Scaffold(
+        appBar: AppBar(title: const Text('This App Exists')),
+        body: ListView.separated(
+          padding: const EdgeInsets.all(16),
+          itemCount: apps.length,
+          separatorBuilder: (context, index) => const SizedBox(height: 12),
+          itemBuilder: (context, index) => _MiniAppTile(app: apps[index]),
+        ),
       ),
     );
   }

@@ -33,6 +33,7 @@ lib/
     home_page.dart       # Lists the mini apps, opens one on tap
     app_storage.dart     # AppStorage(appId): on-device key/value storage, namespaced per mini app
     navigation.dart      # harnessNavigatorKey, miniAppRoute, openMiniApp (open an app from anywhere)
+    background_work.dart # setBackgroundWork(appId, active:): while any work runs, Back on home minimizes instead of closing
   apps/
     <app_name>/          # One folder per mini app, self-contained
       <app_name>.dart    # Exposes `<appName>App` (a MiniApp) + its page(s)
@@ -60,7 +61,7 @@ Rules:
 
 Current mini apps:
 - `works_on_my_machine`: demo, random developer excuses.
-- `sound_meter`: live dB, peak hold, Leq, 5-minute chart, vibration alert above a threshold, calibration offset, Fast/Slow response. Measuring lives in a shared session (`soundMeterSession`) that outlives the page: it keeps going when the page is closed or the app is in the background (microphone foreground service). The notification shows live dB / Leq / Peak (refreshed every second) and tapping it reopens the meter. Pause or swiping the app away stops it.
+- `sound_meter`: live dB, peak hold, Leq, 5-minute chart, vibration alert above a threshold, calibration offset, Fast/Slow response. Measuring lives in a shared session (`soundMeterSession`) that outlives the page: it keeps going when the page is closed or the app is in the background (microphone foreground service). The notification shows live dB / Leq / Peak (refreshed every second) and tapping it reopens the meter. Pause or swiping the app away stops it; Back on the home screen only minimizes the app while it measures (`setBackgroundWork`).
 
 ## Working environment (important)
 

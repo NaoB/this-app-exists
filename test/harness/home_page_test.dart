@@ -1,4 +1,5 @@
 import 'package:android_hello/apps/works_on_my_machine/works_on_my_machine.dart';
+import 'package:android_hello/harness/background_work.dart';
 import 'package:android_hello/harness/navigation.dart';
 import 'package:android_hello/harness/registry.dart';
 import 'package:android_hello/main.dart';
@@ -46,5 +47,25 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(ExcusePage), findsNothing);
     expect(find.text(worksOnMyMachineApp.title), findsOneWidget);
+  });
+
+  testWidgets('Back on home minimizes instead of closing while work runs',
+      (tester) async {
+    var minimized = 0;
+    minimizeApp = () => minimized++;
+    addTearDown(() => setBackgroundWork('test_app', active: false));
+
+    await tester.pumpWidget(const HarnessApp());
+
+    // Nothing running: Back closes the app as usual (no minimize).
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    expect(minimized, 0);
+
+    setBackgroundWork('test_app', active: true);
+    await tester.pump();
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    expect(minimized, 1);
   });
 }

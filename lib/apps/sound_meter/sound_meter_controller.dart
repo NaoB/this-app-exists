@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../../harness/app_storage.dart';
+import '../../harness/background_work.dart';
 import 'level_processor.dart';
 import 'meter_backend.dart';
 
@@ -76,6 +77,7 @@ class SoundMeterController extends ChangeNotifier {
         onError: (_) => _fail(),
       );
       status = MeterStatus.running;
+      setBackgroundWork(storage.appId, active: true);
     } catch (_) {
       await _fail();
       return;
@@ -105,6 +107,7 @@ class SoundMeterController extends ChangeNotifier {
     final subscription = _subscription;
     _subscription = null;
     status = MeterStatus.paused;
+    setBackgroundWork(storage.appId, active: false);
     _notify();
     await backend.stop();
     await subscription?.cancel();
@@ -119,6 +122,7 @@ class SoundMeterController extends ChangeNotifier {
       // Already failing: nothing more to do.
     }
     status = MeterStatus.error;
+    setBackgroundWork(storage.appId, active: false);
     _notify();
   }
 
@@ -152,6 +156,7 @@ class SoundMeterController extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    setBackgroundWork(storage.appId, active: false);
     unawaited(_subscription?.cancel());
     unawaited(backend.dispose());
     super.dispose();
