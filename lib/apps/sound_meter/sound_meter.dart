@@ -155,6 +155,8 @@ class _SoundMeterPageState extends State<SoundMeterPage> {
   String? get _statusMessage => switch (_controller.status) {
         MeterStatus.denied => 'Microphone permission is needed to measure.',
         MeterStatus.error => 'Could not access the microphone.',
+        _ when _controller.backgroundError != null =>
+          'Background measuring unavailable: ${_controller.backgroundError}',
         _ => null,
       };
 

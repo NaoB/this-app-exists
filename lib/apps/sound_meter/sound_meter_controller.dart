@@ -44,6 +44,9 @@ class SoundMeterController extends ChangeNotifier {
   ResponseSpeed get response => processor.response;
   bool get isRunning => status == MeterStatus.running;
 
+  /// Set when measuring works on the page but not in the background.
+  String? get backgroundError => isRunning ? backend.backgroundError : null;
+
   /// Loads saved settings once; later calls are no-ops.
   Future<void> loadSettings() async {
     if (_settingsLoaded) return;

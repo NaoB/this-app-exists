@@ -45,6 +45,18 @@ jobs:
       - name: Build APK
         run: flutter build apk --release
 
+      # Surfaces the final (merged) manifest's services and FGS permissions as
+      # an annotation, readable through the API.
+      - name: Check merged manifest
+        continue-on-error: true
+        run: |
+          f=$(find build/app/intermediates -path '*release*' -name AndroidManifest.xml | grep -i merged | head -1)
+          echo "merged manifest: $f"
+          lines=$(grep -E '<service|foregroundServiceType|FOREGROUND_SERVICE|POST_NOTIFICATIONS|RECORD_AUDIO|targetSdkVersion|minSdkVersion' "$f" | sed 's/^ *//')
+          echo "$lines"
+          msg=$(printf '%s\n' "$f" "$lines" | sed ':a;N;$!ba;s/%/%25/g;s/\n/%0A/g')
+          echo "::notice title=Merged manifest::$msg"
+
       - uses: actions/upload-artifact@v7
         with:
           name: android-hello-apk

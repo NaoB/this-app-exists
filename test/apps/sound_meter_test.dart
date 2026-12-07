@@ -38,6 +38,9 @@ class FakeBackend implements MeterBackend {
   Future<void> updateNotification(String text) async => notifications.add(text);
 
   @override
+  String? backgroundError;
+
+  @override
   Future<void> dispose() async => running = false;
 }
 
@@ -239,6 +242,18 @@ void main() {
       await tester.pump();
       expect(levelText(tester), '60');
       expect(find.text('Pause'), findsOneWidget);
+    });
+
+    testWidgets('shows why background measuring is unavailable',
+        (tester) async {
+      final (backend, _) = await pumpPage(tester);
+      backend.backgroundError = 'ServiceTimeoutException';
+      await tester.tap(find.text('Start'));
+      await tester.pump();
+      expect(
+        find.textContaining('Background measuring unavailable'),
+        findsOneWidget,
+      );
     });
 
     testWidgets('vibrates above the threshold', (tester) async {

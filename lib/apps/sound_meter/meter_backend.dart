@@ -23,6 +23,9 @@ abstract class MeterBackend {
   /// Updates the text of the "measuring" notification.
   Future<void> updateNotification(String text);
 
+  /// Why background measuring could not start (null when it is fine).
+  String? get backgroundError;
+
   Future<void> dispose();
 }
 
@@ -67,6 +70,9 @@ class DeviceMeterBackend implements MeterBackend {
   bool _listeningToTask = false;
 
   @override
+  String? backgroundError;
+
+  @override
   Future<bool> requestPermissions() async {
     final mic = await _recorder.hasPermission();
     if (!mic) return false;
@@ -108,6 +114,7 @@ class DeviceMeterBackend implements MeterBackend {
   }
 
   Future<void> _startForegroundService() async {
+    backgroundError = null;
     if (!_listeningToTask) {
       FlutterForegroundTask.initCommunicationPort();
       FlutterForegroundTask.addTaskDataCallback(_onTaskData);
@@ -136,13 +143,26 @@ class DeviceMeterBackend implements MeterBackend {
       _serviceStarted = true;
       return;
     }
-    final result = await FlutterForegroundTask.startService(
-      serviceTypes: [ForegroundServiceTypes.microphone],
-      notificationTitle: _title,
-      notificationText: 'Starting…',
-      callback: soundMeterTaskCallback,
-    );
-    _serviceStarted = result is ServiceRequestSuccess;
+    try {
+      final result = await FlutterForegroundTask.startService(
+        serviceTypes: [ForegroundServiceTypes.microphone],
+        notificationTitle: _title,
+        notificationText: 'Starting…',
+        callback: soundMeterTaskCallback,
+      );
+      _serviceStarted = result is ServiceRequestSuccess;
+      backgroundError = switch (result) {
+        ServiceRequestFailure(:final error) => '$error',
+        _ => null,
+      };
+    } catch (e) {
+      _serviceStarted = false;
+      backgroundError = '$e';
+    }
+    if (backgroundError != null) {
+      final notif = await FlutterForegroundTask.checkNotificationPermission();
+      backgroundError = '$backgroundError (notifications: ${notif.name})';
+    }
   }
 
   @override
