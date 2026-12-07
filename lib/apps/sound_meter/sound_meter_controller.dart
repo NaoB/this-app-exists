@@ -70,11 +70,13 @@ class SoundMeterController extends ChangeNotifier {
   }
 
   Future<void> pause() async {
-    await _subscription?.cancel();
+    // Update the UI and stop the mic right away, then tidy up the stream.
+    final subscription = _subscription;
     _subscription = null;
-    await backend.stop();
     status = MeterStatus.paused;
     _notify();
+    await backend.stop();
+    await subscription?.cancel();
   }
 
   Future<void> _fail() async {

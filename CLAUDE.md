@@ -37,6 +37,7 @@ lib/
       <app_name>.dart    # Exposes `<appName>App` (a MiniApp) + its page(s)
 tool/
   patch_android.py       # Android manifest customizations, applied in CI (see below)
+  annotate_tests.py      # CI: failing tests -> GitHub annotations (readable via the API)
 test/
   harness/               # Harness tests (registry sanity, navigation)
   apps/<app_name>_test.dart
@@ -67,6 +68,7 @@ Current mini apps:
 - **GitHub Actions is the compiler.** Every push to `main` runs `.github/workflows/build.yml`: `flutter create` (generates `android/`, which is not committed yet), `flutter analyze`, `flutter test`, `flutter build apk --release`. The APK is uploaded as a run artifact.
 - `android/` customizations (permissions, services in `AndroidManifest.xml`) go in `tool/patch_android.py`, which CI runs right after generating `android/`. Plugin manifests already merge their own basic permissions (e.g. `RECORD_AUDIO`, `VIBRATE`).
 - So: write code carefully, push, then check the run's result and annotations (warnings included) via the GitHub API, and fix anything that fails before reporting success.
+- Build logs are not readable without auth, but annotations are: `tool/annotate_tests.py` turns each failing test into an annotation with its full error. Read them via `GET /repos/NaoB/this-app-exists/check-runs/<id>/annotations`.
 - The owner installs the APK by downloading the artifact zip from the Actions run on their phone.
 
 ## Conventions
