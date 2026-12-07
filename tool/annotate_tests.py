@@ -29,6 +29,9 @@ def main(path: str) -> int:
             if kind == "testStart":
                 t = event["test"]
                 tests[t["id"]] = t
+            elif kind == "print" and "testID" in event:
+                # Flutter prints the actual exception details as print events.
+                errors.setdefault(event["testID"], []).append(event.get("message", ""))
             elif kind == "error":
                 errors.setdefault(event["testID"], []).append(
                     event.get("error", "") + "\n" + event.get("stackTrace", "")[:1500]
@@ -37,7 +40,7 @@ def main(path: str) -> int:
                 failed = True
                 t = tests.get(event["testID"], {})
                 name = t.get("name", "unknown test")
-                detail = "\n".join(errors.get(event["testID"], []))[:4000]
+                detail = "\n".join(errors.get(event["testID"], []))[:6000]
                 url = t.get("root_url") or t.get("url") or ""
                 file = url.split("/test/", 1)[-1] if "/test/" in url else ""
                 loc = f"file=test/{file}," if file else ""
