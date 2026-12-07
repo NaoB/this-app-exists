@@ -43,7 +43,16 @@ jobs:
           exit $code
 
       - name: Build APK
-        run: flutter build apk --release
+        run: |
+          flutter build apk --release 2>&1 | tee "$RUNNER_TEMP/build.log"
+          code=${PIPESTATUS[0]}
+          if [ "$code" -ne 0 ]; then
+            # Surface the useful part of the log as an annotation.
+            msg=$(grep -iE -A20 'what went wrong|error:|exception' "$RUNNER_TEMP/build.log" | head -120 \
+              | sed ':a;N;$!ba;s/%/%25/g;s/\r/%0D/g;s/\n/%0A/g')
+            echo "::error title=Build failed::${msg:-see log}"
+          fi
+          exit $code
 
       # Surfaces the final (merged) manifest's services and FGS permissions as
       # an annotation, readable through the API.
