@@ -34,7 +34,13 @@ jobs:
 
       - run: flutter pub get
       - run: flutter analyze --no-fatal-infos
-      - run: flutter test --reporter github
+      - name: Run tests
+        run: |
+          set +e
+          flutter test --machine > "$RUNNER_TEMP/tests.jsonl"
+          code=$?
+          python3 tool/annotate_tests.py "$RUNNER_TEMP/tests.jsonl" || code=1
+          exit $code
 
       - name: Build APK
         run: flutter build apk --release
