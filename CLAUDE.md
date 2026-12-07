@@ -1,0 +1,60 @@
+# CLAUDE.md
+
+## 🚨 This repository is PUBLIC
+
+Everything committed here is visible to anyone on the internet, including the full git history. Once something is pushed, treat it as leaked: deleting it in a later commit does not remove it.
+
+**Never commit or push:**
+- Secrets: API keys, tokens, passwords, signing keystores (`*.jks`, `*.keystore`), `key.properties`, service-account JSON, `.env` files
+- Personal data: real names, addresses, phone numbers, emails, health or financial details, contacts, location data
+- Content of the owner's personal life that a mini app processes (notes, budgets, lists…). Mini apps must keep that data **on the device** (local storage). It is never hardcoded or committed as sample data. Use obviously fake placeholders instead.
+- Internal URLs, private server addresses, or anything copied from the owner's other private projects
+
+**If you detect that something private could be committed or pushed: STOP everything.** Do not commit, do not push, do not "fix it quietly". Alert the owner, explain what you found and where, and wait for instructions. This applies to diffs you wrote, files the owner provided, and generated files alike.
+
+Before every push, review `git diff --cached` (or the commits being pushed) with this rule in mind.
+
+Secrets needed by CI (e.g. a future signing key) go in **GitHub Actions secrets**, never in the repo.
+
+## Goal
+
+This app is a **personal harness**: one Android app that contains many small, independent **mini apps**, each on its own page, built on demand for the owner's needs (a tracker, a calculator, a timer, a little game…).
+
+The harness provides the shell: a home screen listing the mini apps, navigation, a shared theme and shared helpers (e.g. local storage). Adding a new mini app should be fast, touch as few files as possible, and never break the others.
+
+## Architecture (target)
+
+```
+lib/
+  main.dart              # App entry: MaterialApp, theme, routes
+  harness/               # Shell: home screen, registry, shared widgets & services
+    registry.dart        # The list of mini apps. Adding one = adding one entry here
+  apps/
+    <app_name>/          # One folder per mini app, self-contained
+      <app_name>.dart    # Exposes its page + metadata (title, icon, description)
+test/
+  apps/<app_name>_test.dart
+```
+
+Rules:
+- A mini app lives entirely in `lib/apps/<app_name>/`. It may use `lib/harness/` but never imports another mini app.
+- Registering a mini app = one entry in `registry.dart` (id, title, icon, short description, page builder).
+- Every mini app gets at least one widget test.
+- Prefer zero new dependencies; if one is needed, keep it small, well-known, and justify it in the commit message.
+
+The current code is a single demo page ("Works On My Machine"). It should be migrated into this structure as the first mini app.
+
+## Working environment (important)
+
+- The owner works **from a smartphone only**: no computer, no emulator, no Android Studio.
+- The Flutter/Android SDKs **cannot run** in the Claude workspace (Google download hosts are blocked). Code cannot be compiled or tested locally.
+- **GitHub Actions is the compiler.** Every push to `main` runs `.github/workflows/build.yml`: `flutter create` (generates `android/`, which is not committed yet), `flutter analyze`, `flutter test`, `flutter build apk --release`. The APK is uploaded as a run artifact.
+- So: write code carefully, push, then check the run's result and annotations (warnings included) via the GitHub API, and fix anything that fails before reporting success.
+- The owner installs the APK by downloading the artifact zip from the Actions run on their phone.
+
+## Conventions
+
+- Flutter stable, Dart 3, Material 3, light and dark themes.
+- Package name: `android_hello`; Android org: `com.naob`.
+- Keep the UI simple and thumb-friendly: it is used on a phone, one-handed.
+- Play Store publishing is **not** set up yet. Don't add signing or release config unless asked.
