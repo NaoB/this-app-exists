@@ -1,3 +1,4 @@
+import '../apps/sound_meter/sound_meter.dart';
 import '../apps/works_on_my_machine/works_on_my_machine.dart';
 import 'mini_app.dart';
 
@@ -5,4 +6,5 @@ import 'mini_app.dart';
 /// Adding a mini app = one import + one entry here.
 final List<MiniApp> miniApps = [
   worksOnMyMachineApp,
+  soundMeterApp,
 ];

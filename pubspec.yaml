@@ -9,6 +9,14 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  # harness: on-device key/value storage (AppStorage)
+  shared_preferences: ^2.5.6
+  # sound_meter: microphone stream
+  record: ^7.2.0
+  # sound_meter: keep measuring with the screen off
+  flutter_foreground_task: ^11.0.3
+  # sound_meter: vibration alerts
+  vibration: ^3.3.0
 
 dev_dependencies:
   flutter_test:

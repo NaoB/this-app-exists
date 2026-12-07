@@ -29,6 +29,9 @@ jobs:
           flutter create --platforms=android --org com.naob --project-name android_hello "$RUNNER_TEMP/scaffold"
           cp -r "$RUNNER_TEMP/scaffold/android" .
 
+      - name: Apply Android customizations (manifest)
+        run: python3 tool/patch_android.py
+
       - run: flutter pub get
       - run: flutter analyze --no-fatal-infos
       - run: flutter test

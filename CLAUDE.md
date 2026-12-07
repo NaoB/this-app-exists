@@ -31,9 +31,12 @@ lib/
     mini_app.dart        # MiniApp: id, title, description, icon, page builder
     registry.dart        # The list of mini apps. Adding one = adding one entry here
     home_page.dart       # Lists the mini apps, opens one on tap
+    app_storage.dart     # AppStorage(appId): on-device key/value storage, namespaced per mini app
   apps/
     <app_name>/          # One folder per mini app, self-contained
       <app_name>.dart    # Exposes `<appName>App` (a MiniApp) + its page(s)
+tool/
+  patch_android.py       # Android manifest customizations, applied in CI (see below)
 test/
   harness/               # Harness tests (registry sanity, navigation)
   apps/<app_name>_test.dart
@@ -51,13 +54,18 @@ Rules:
 - Every mini app gets at least one widget test.
 - Prefer zero new dependencies; if one is needed, keep it small, well-known, and justify it in the commit message.
 
-Current mini apps: `works_on_my_machine` (demo: random developer excuses).
+- Mini apps that touch device features hide them behind a small interface (e.g. `MeterBackend`) so pages can be widget-tested with a fake.
+
+Current mini apps:
+- `works_on_my_machine`: demo, random developer excuses.
+- `sound_meter`: live dB, peak hold, Leq, 5-minute chart, vibration alert above a threshold, calibration offset, Fast/Slow response. Keeps measuring with the screen off via a microphone foreground service.
 
 ## Working environment (important)
 
 - The owner works **from a smartphone only**: no computer, no emulator, no Android Studio.
 - The Flutter/Android SDKs **cannot run** in the Claude workspace (Google download hosts are blocked). Code cannot be compiled or tested locally.
 - **GitHub Actions is the compiler.** Every push to `main` runs `.github/workflows/build.yml`: `flutter create` (generates `android/`, which is not committed yet), `flutter analyze`, `flutter test`, `flutter build apk --release`. The APK is uploaded as a run artifact.
+- `android/` customizations (permissions, services in `AndroidManifest.xml`) go in `tool/patch_android.py`, which CI runs right after generating `android/`. Plugin manifests already merge their own basic permissions (e.g. `RECORD_AUDIO`, `VIBRATE`).
 - So: write code carefully, push, then check the run's result and annotations (warnings included) via the GitHub API, and fix anything that fails before reporting success.
 - The owner installs the APK by downloading the artifact zip from the Actions run on their phone.
 
