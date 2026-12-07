@@ -22,19 +22,28 @@ This app is a **personal harness**: one Android app that contains many small, in
 
 The harness provides the shell: a home screen listing the mini apps, navigation, a shared theme and shared helpers (e.g. local storage). Adding a new mini app should be fast, touch as few files as possible, and never break the others.
 
-## Architecture (target)
+## Architecture
 
 ```
 lib/
-  main.dart              # App entry: MaterialApp, theme, routes
+  main.dart              # App entry: HarnessApp (MaterialApp, themes, home)
   harness/               # Shell: home screen, registry, shared widgets & services
+    mini_app.dart        # MiniApp: id, title, description, icon, page builder
     registry.dart        # The list of mini apps. Adding one = adding one entry here
+    home_page.dart       # Lists the mini apps, opens one on tap
   apps/
     <app_name>/          # One folder per mini app, self-contained
-      <app_name>.dart    # Exposes its page + metadata (title, icon, description)
+      <app_name>.dart    # Exposes `<appName>App` (a MiniApp) + its page(s)
 test/
+  harness/               # Harness tests (registry sanity, navigation)
   apps/<app_name>_test.dart
 ```
+
+### Adding a mini app
+
+1. Create `lib/apps/<app_name>/<app_name>.dart` exposing `final <appName>App = MiniApp(...)` and its page.
+2. Import it in `lib/harness/registry.dart` and add it to `miniApps`.
+3. Add `test/apps/<app_name>_test.dart` with at least one widget test.
 
 Rules:
 - A mini app lives entirely in `lib/apps/<app_name>/`. It may use `lib/harness/` but never imports another mini app.
@@ -42,7 +51,7 @@ Rules:
 - Every mini app gets at least one widget test.
 - Prefer zero new dependencies; if one is needed, keep it small, well-known, and justify it in the commit message.
 
-The current code is a single demo page ("Works On My Machine"). It should be migrated into this structure as the first mini app.
+Current mini apps: `works_on_my_machine` (demo: random developer excuses).
 
 ## Working environment (important)
 

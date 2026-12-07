@@ -1,0 +1,8 @@
+import '../apps/works_on_my_machine/works_on_my_machine.dart';
+import 'mini_app.dart';
+
+/// Every mini app shown on the home screen, in display order.
+/// Adding a mini app = one import + one entry here.
+final List<MiniApp> miniApps = [
+  worksOnMyMachineApp,
+];
