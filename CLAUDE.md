@@ -62,12 +62,13 @@ Rules:
 Current mini apps:
 - `works_on_my_machine`: demo, random developer excuses.
 - `sound_meter`: live dB, peak hold, Leq, 5-minute chart, vibration alert above a threshold, calibration offset, Fast/Slow response. Measuring lives in a shared session (`soundMeterSession`) that outlives the page: it keeps going when the page is closed or the app is in the background (microphone foreground service). The notification shows live dB / Leq / Peak (refreshed every second) and tapping it reopens the meter. Pause or swiping the app away stops it; Back on the home screen only minimizes the app while it measures (`setBackgroundWork`).
+- `chan_explorer`: 4chan picture browser. Boards (adult ones hidden by default), catalog with sort and search, image grid, fullscreen swipe/zoom viewer with WebM/MP4. Downloads go to the "This App Exists" gallery album. Saved threads keep every full-size file in Android's `no_backup` folder, and get new images when their thread or board is opened. Everything goes through a shared session (`chanSession`) that outlives the pages. Follow the [4chan API rules](https://github.com/4chan/4chan-API): max one API request per second, `If-Modified-Since`, no "4chan" in the app's title.
 
 ## Working environment (important)
 
 - The owner works **from a smartphone only**: no computer, no emulator, no Android Studio.
-- The Flutter/Android SDKs **cannot run** in the Claude workspace (Google download hosts are blocked). Code cannot be compiled or tested locally.
-- **GitHub Actions is the compiler.** Every push to `main` runs `.github/workflows/build.yml`: `flutter create` (generates `android/`, which is not committed yet), `flutter analyze`, `flutter test`, `flutter build apk --release`. The APK is uploaded as a run artifact.
+- The APK **cannot be built** in the Claude workspace (the Android SDK host is blocked). If `storage.googleapis.com` is reachable, the Flutter SDK can be downloaded from there (see `releases_linux.json`) to run `flutter analyze` and `flutter test` locally before pushing. Don't commit the `pubspec.lock` or `analysis_options.yaml` changes this makes.
+- **GitHub Actions is the compiler.** Every push to `main` (or a manual run on another branch) runs `.github/workflows/build.yml`: `flutter create` (generates `android/`, which is not committed yet), `flutter analyze`, `flutter test`, `flutter build apk --release`. The APK is uploaded as a run artifact.
 - `android/` customizations (permissions, services in `AndroidManifest.xml`) go in `tool/patch_android.py`, which CI runs right after generating `android/`. Plugin manifests already merge their own basic permissions (e.g. `RECORD_AUDIO`, `VIBRATE`).
 - So: write code carefully, push, then check the run's result and annotations (warnings included) via the GitHub API, and fix anything that fails before reporting success.
 - Build logs are not readable without auth, but annotations are: `tool/annotate_tests.py` turns each failing test into an annotation with its full error. Read them via `GET /repos/NaoB/this-app-exists/check-runs/<id>/annotations`.

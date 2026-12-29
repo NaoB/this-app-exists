@@ -61,7 +61,7 @@ jobs:
         run: |
           f=$(find build/app/intermediates -path '*release*' -name AndroidManifest.xml | grep -i merged | head -1)
           echo "merged manifest: $f"
-          lines=$(grep -E '<service|foregroundServiceType|FOREGROUND_SERVICE|POST_NOTIFICATIONS|RECORD_AUDIO|targetSdkVersion|minSdkVersion' "$f" | sed 's/^ *//')
+          lines=$(grep -E '<service|foregroundServiceType|FOREGROUND_SERVICE|POST_NOTIFICATIONS|RECORD_AUDIO|INTERNET|WRITE_EXTERNAL_STORAGE|requestLegacyExternalStorage|targetSdkVersion|minSdkVersion' "$f" | sed 's/^ *//')
           echo "$lines"
           msg=$(printf '%s\n' "$f" "$lines" | sed ':a;N;$!ba;s/%/%25/g;s/\n/%0A/g')
           echo "::notice title=Merged manifest::$msg"

@@ -10,9 +10,22 @@ from pathlib import Path
 MANIFEST = Path("android/app/src/main/AndroidManifest.xml")
 
 PERMISSIONS = [
+    # chan_explorer: `flutter create` only adds it to debug builds.
+    "android.permission.INTERNET",
     # sound_meter: keep measuring with the screen off (foreground service).
     "android.permission.FOREGROUND_SERVICE",
     "android.permission.FOREGROUND_SERVICE_MICROPHONE",
+]
+
+# Permissions only needed up to a given Android API level.
+OLD_ANDROID_PERMISSIONS = [
+    # chan_explorer: saving to the gallery on Android 10 and older.
+    ("android.permission.WRITE_EXTERNAL_STORAGE", 29),
+]
+
+APPLICATION_ATTRIBUTES = [
+    # chan_explorer: saving to a gallery album on Android 10.
+    'android:requestLegacyExternalStorage="true"',
 ]
 
 APPLICATION_ENTRIES = [
@@ -39,6 +52,19 @@ def main() -> int:
                 text,
                 count=1,
             )
+
+    for perm, max_sdk in OLD_ANDROID_PERMISSIONS:
+        if f'android:name="{perm}"' not in text:
+            text = re.sub(
+                r"(<manifest[^>]*>)",
+                rf'\1\n    <uses-permission android:name="{perm}" android:maxSdkVersion="{max_sdk}" />',
+                text,
+                count=1,
+            )
+
+    for attribute in APPLICATION_ATTRIBUTES:
+        if attribute not in text:
+            text = text.replace("<application", f"<application\n        {attribute}", 1)
 
     for marker, entry in APPLICATION_ENTRIES:
         if marker not in text:
