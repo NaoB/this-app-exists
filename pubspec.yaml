@@ -17,6 +17,12 @@ dependencies:
   flutter_foreground_task: ^11.0.3
   # sound_meter: vibration alerts
   vibration: ^3.3.0
+  # chan_explorer: save pictures and videos to the phone's gallery
+  gal: ^3.0.2
+  # chan_explorer: play WebM and MP4 videos
+  video_player: ^2.14.1
+  # chan_explorer: folder where saved threads are kept
+  path_provider: ^2.1.7
 
 dev_dependencies:
   flutter_test:
